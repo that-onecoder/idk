@@ -1,0 +1,126 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Tower Battle Prototype</title>
+  <style>
+    body { margin:0; font-family:sans-serif; background:#222; color:white; text-align:center; }
+    #arena {
+      width:800px; height:500px; margin:auto; background:#2d6a4f; 
+      position:relative; border:4px solid #333;
+      display:grid; grid-template-rows: 1fr 1fr;
+    }
+    .tower {
+      width:50px; height:80px; background:#444; border:2px solid #eee;
+      position:absolute; text-align:center; line-height:80px; font-weight:bold;
+    }
+    #player-tower { bottom:10px; left:375px; }
+    #enemy-tower { top:10px; left:375px; }
+    .unit {
+      width:30px; height:30px; border-radius:50%;
+      position:absolute; text-align:center; line-height:30px; font-weight:bold; color:white;
+    }
+    .player { background:#0077b6; }
+    .enemy  { background:#d62828; }
+    #cards {
+      display:flex; justify-content:center; margin:10px;
+    }
+    .card {
+      width:100px; height:120px; margin:5px; background:#264653; border:2px solid white;
+      display:flex; flex-direction:column; align-items:center; justify-content:center;
+      cursor:pointer;
+    }
+    #elixir {
+      margin:10px; font-size:20px;
+    }
+  </style>
+</head>
+<body>
+  <h2>Tower Battle (Prototype)</h2>
+  <div id="arena">
+    <div class="tower" id="player-tower">1000</div>
+    <div class="tower" id="enemy-tower">1000</div>
+  </div>
+  <div id="elixir">Elixir: 5</div>
+  <div id="cards">
+    <div class="card" onclick="playCard('knight',5)">Knight (5)</div>
+    <div class="card" onclick="playCard('archer',3)">Archer (3)</div>
+    <div class="card" onclick="playCard('giant',8)">Giant (8)</div>
+  </div>
+
+  <script>
+    const arena = document.getElementById("arena");
+    const towers = { player: document.getElementById("player-tower"), enemy: document.getElementById("enemy-tower") };
+    const units = [];
+    let elixir = 5;
+
+    function updateElixir() {
+      document.getElementById("elixir").innerText = "Elixir: " + Math.floor(elixir);
+    }
+
+    // Elixir regen
+    setInterval(()=>{ if(elixir < 10) elixir += 0.2; updateElixir(); }, 500);
+
+    function playCard(type, cost, isEnemy=false) {
+      if (!isEnemy && elixir < cost) return; // not enough elixir
+      if (!isEnemy) elixir -= cost;
+      updateElixir();
+
+      const unit = document.createElement("div");
+      unit.classList.add("unit", isEnemy ? "enemy" : "player");
+      unit.textContent = type[0].toUpperCase();
+
+      unit.dataset.type = type;
+      unit.dataset.hp   = type==="giant"?300:(type==="knight"?150:80);
+      unit.dataset.atk  = type==="giant"?15:(type==="knight"?10:5);
+      unit.dataset.range= type==="archer"?90:30;
+      unit.dataset.speed= type==="giant"?0.3:0.6;
+
+      unit.style.left = "385px";
+      unit.style.top  = isEnemy ? "100px":"400px";
+
+      arena.appendChild(unit);
+      units.push(unit);
+    }
+
+    // Simple AI plays random card
+    setInterval(()=>{
+      const choices=[["knight",5],["archer",3],["giant",8]];
+      const pick=choices[Math.floor(Math.random()*choices.length)];
+      playCard(pick[0],pick[1],true);
+    },4000);
+
+    function distance(a,b){
+      return Math.hypot(a.offsetLeft-b.offsetLeft, a.offsetTop-b.offsetTop);
+    }
+
+    function gameLoop(){
+      units.forEach(u=>{
+        if(u.dataset.hp<=0){ u.remove(); units.splice(units.indexOf(u),1); return; }
+        const enemyTower = u.classList.contains("player") ? towers.enemy : towers.player;
+        let target = units.find(e => 
+          e.classList.contains(u.classList.contains("player")?"enemy":"player") &&
+          distance(u,e) < u.dataset.range
+        );
+        if(!target) target = enemyTower;
+
+        // Attack if in range
+        if(distance(u,target)<u.dataset.range){
+          if(target.classList.contains("tower")){
+            target.textContent -= u.dataset.atk*0.1;
+            if(target.textContent <= 0){ alert(u.classList.contains("player")?"You Win!":"You Lose!"); location.reload(); }
+          } else {
+            target.dataset.hp -= u.dataset.atk*0.1;
+          }
+        } else {
+          // Move towards enemy side
+          let dir = u.classList.contains("player") ? -1 : 1;
+          u.style.top = (u.offsetTop + dir*u.dataset.speed) + "px";
+        }
+      });
+      requestAnimationFrame(gameLoop);
+    }
+    gameLoop();
+  </script>
+</body>
+</html>
